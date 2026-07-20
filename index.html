@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="W2XDX — a receiver for a television standard that never shipped, in which the picture is threaded along a space-filling curve and carried through an atmospheric duct.">
+    <title>W2XDX — Experimental Scanning Standard</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="station-shell">
+        <header class="station-header">
+            <div class="brand-lockup">
+                <span class="brand">W2XDX</span>
+                <span class="subtitle">experimental scanning standard / trans-horizon field receiver</span>
+            </div>
+            <div class="receiver-state" aria-live="polite">
+                <span id="lock-lamp" class="lock-lamp"></span>
+                <span id="lock-label">SYNC ACQUIRING</span>
+                <button id="run-toggle" class="header-button" type="button">HOLD</button>
+            </div>
+        </header>
+
+        <main class="station-grid">
+            <aside class="control-bank" aria-label="Standard and transmission controls">
+                <section class="control-section">
+                    <div class="section-heading">
+                        <span>01</span>
+                        <h2>Standard</h2>
+                    </div>
+                    <p class="helper section-note">The scan is not lines. It is a single stroke threaded along a space-filling curve — the convention that never shipped.</p>
+
+                    <label class="control-label" for="morphology">Scan morphology</label>
+                    <select id="morphology">
+                        <option value="teleporter" selected>System W — burrowing random walk</option>
+                        <option value="hilbert">System H — Hilbert ribbon</option>
+                        <option value="boustrophedon">System B — boustrophedon snake</option>
+                        <option value="spiral">System O — concentric spiral</option>
+                        <option value="morton">System Z — Morton (z-order)</option>
+                        <option value="raster">System M — reference raster</option>
+                    </select>
+
+                    <label class="range-row" for="thread">
+                        <span>Thread (field)</span>
+                        <output id="thread-value">64²</output>
+                    </label>
+                    <input id="thread" type="range" min="4" max="8" step="1" value="6">
+
+                    <label class="range-row" for="girth">
+                        <span>Beam girth</span>
+                        <output id="girth-value">0.90×</output>
+                    </label>
+                    <input id="girth" type="range" min="30" max="260" step="5" value="90">
+                </section>
+
+                <section class="control-section">
+                    <div class="section-heading">
+                        <span>02</span>
+                        <h2>Source</h2>
+                    </div>
+                    <label class="control-label" for="source-pattern">Test transmission</label>
+                    <select id="source-pattern">
+                        <option value="monoscope">Monoscope card</option>
+                        <option value="coast">Coastal duct</option>
+                        <option value="wedge">Resolution wedge</option>
+                    </select>
+                    <label class="file-label" for="source-file">Load image or video</label>
+                    <input id="source-file" type="file" accept="image/*,video/*">
+                    <p id="source-note" class="helper">Built-in test card / live scan</p>
+                </section>
+
+                <section class="control-section">
+                    <div class="section-heading">
+                        <span>03</span>
+                        <h2>Atmosphere</h2>
+                    </div>
+
+                    <label class="range-row" for="distance">
+                        <span>Distance</span>
+                        <output id="distance-value">160 km</output>
+                    </label>
+                    <input id="distance" type="range" min="20" max="320" step="1" value="160">
+
+                    <label class="range-row" for="inversion">
+                        <span>Inversion strength</span>
+                        <output id="inversion-value">0.90</output>
+                    </label>
+                    <input id="inversion" type="range" min="0" max="1.5" step="0.01" value="0.90">
+
+                    <label class="range-row" for="duct-height">
+                        <span>Duct height</span>
+                        <output id="duct-height-value">520 m</output>
+                    </label>
+                    <input id="duct-height" type="range" min="150" max="1800" step="10" value="520">
+
+                    <label class="range-row" for="sea-reflection">
+                        <span>Sea reflection</span>
+                        <output id="sea-reflection-value">0.48</output>
+                    </label>
+                    <input id="sea-reflection" type="range" min="0" max="1" step="0.01" value="0.48">
+
+                    <label class="range-row" for="weather">
+                        <span>Weather scatter</span>
+                        <output id="weather-value">0.18</output>
+                    </label>
+                    <input id="weather" type="range" min="0" max="1" step="0.01" value="0.18">
+
+                    <label class="range-row" for="drift">
+                        <span>Path drift</span>
+                        <output id="drift-value">0.32</output>
+                    </label>
+                    <input id="drift" type="range" min="0" max="1" step="0.01" value="0.32">
+                </section>
+
+                <section class="control-section">
+                    <div class="section-heading">
+                        <span>04</span>
+                        <h2>Receiver</h2>
+                    </div>
+
+                    <label class="range-row" for="agc">
+                        <span>Automatic gain</span>
+                        <output id="agc-value">0.78</output>
+                    </label>
+                    <input id="agc" type="range" min="0" max="1" step="0.01" value="0.78">
+
+                    <label class="range-row" for="sync-grip">
+                        <span>Sync grip</span>
+                        <output id="sync-grip-value">0.66</output>
+                    </label>
+                    <input id="sync-grip" type="range" min="0" max="1" step="0.01" value="0.66">
+                </section>
+
+                <section class="control-section preset-section">
+                    <div class="section-heading">
+                        <span>05</span>
+                        <h2>Weather states</h2>
+                    </div>
+                    <div class="preset-grid">
+                        <button type="button" data-preset="clear">Clear coast</button>
+                        <button type="button" data-preset="marine">Marine duct</button>
+                        <button type="button" data-preset="fading">Fading sea</button>
+                        <button type="button" data-preset="shadow">Shadow band</button>
+                    </div>
+                </section>
+            </aside>
+
+            <section class="instrument-bank">
+                <section class="environment-panel" aria-labelledby="environment-heading">
+                    <div class="panel-heading">
+                        <div>
+                            <span class="eyebrow">PROPAGATION GEOMETRY</span>
+                            <h1 id="environment-heading">The scan decides how the echo lands.</h1>
+                        </div>
+                        <div id="path-readout" class="path-readout">3 paths / 11.4 µs spread</div>
+                    </div>
+                    <canvas id="environment-canvas" role="img" aria-label="Schematic transmitter, receiver, sea, atmospheric duct, and propagation paths"></canvas>
+                </section>
+
+                <section class="picture-deck" aria-label="Transmitted and reconstructed pictures">
+                    <figure class="picture-well source-well">
+                        <figcaption>
+                            <span>TRANSMITTED FIELD</span>
+                            <span id="standard-readout">System W · 64²</span>
+                        </figcaption>
+                        <canvas id="source-canvas" width="64" height="64" role="img" aria-label="Source luminance field sampled to the scan grid"></canvas>
+                    </figure>
+
+                    <div class="channel-mark" aria-hidden="true">
+                        <span>RF PATH</span>
+                        <b>→</b>
+                    </div>
+
+                    <figure class="picture-well received-well">
+                        <figcaption>
+                            <span>RECEIVER RECONSTRUCTION</span>
+                            <span id="picture-status">tracking</span>
+                        </figcaption>
+                        <canvas id="received-canvas" width="512" height="512" role="img" aria-label="Picture reconstructed from the received waveform, painted along the scan curve"></canvas>
+                    </figure>
+                </section>
+
+                <section class="scope-panel" aria-labelledby="scope-heading">
+                    <div class="scope-header">
+                        <div>
+                            <span class="eyebrow">MID FIELD / COMPOSITE-LIKE BASELINE</span>
+                            <h2 id="scope-heading">Waveform before and after distance</h2>
+                        </div>
+                        <div class="scope-legend" aria-label="Waveform legend">
+                            <span class="legend-source">sent</span>
+                            <span class="legend-received">received</span>
+                            <span class="legend-threshold">sync threshold</span>
+                        </div>
+                    </div>
+                    <canvas id="waveform-canvas" role="img" aria-label="Sent and received scanline waveforms with receiver sync threshold"></canvas>
+                    <dl class="receiver-metrics">
+                        <div>
+                            <dt>H sync</dt>
+                            <dd id="metric-hsync">--</dd>
+                        </div>
+                        <div>
+                            <dt>V sync</dt>
+                            <dd id="metric-vsync">--</dd>
+                        </div>
+                        <div>
+                            <dt>AGC gain</dt>
+                            <dd id="metric-agc">--</dd>
+                        </div>
+                        <div>
+                            <dt>Echo delay</dt>
+                            <dd id="metric-ghost">--</dd>
+                        </div>
+                        <div>
+                            <dt>Channel S/N</dt>
+                            <dd id="metric-snr">--</dd>
+                        </div>
+                    </dl>
+                </section>
+            </section>
+        </main>
+
+        <footer class="station-footer">
+            <span>source → curve scan → atmosphere → gain + sync recovery → beam</span>
+            <span>The same echo arrives as a ghost, a blur, or as snow — the standard decides which.</span>
+        </footer>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
