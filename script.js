@@ -72,6 +72,11 @@ const els = {
     threadValue: document.getElementById("thread-value"),
     girth: document.getElementById("girth"),
     girthValue: document.getElementById("girth-value"),
+    relax: document.getElementById("relax"),
+    relaxValue: document.getElementById("relax-value"),
+    recovery: document.getElementById("recovery"),
+    recoveryValue: document.getElementById("recovery-value"),
+    themeToggle: document.getElementById("theme-toggle"),
     runToggle: document.getElementById("run-toggle"),
     lockLamp: document.getElementById("lock-lamp"),
     lockLabel: document.getElementById("lock-label"),
@@ -121,7 +126,9 @@ const state = {
     frameNumber: 0,
     latestPaths: [],
     latestMetrics: null,
-    girth: 0.9
+    girth: 0.9,
+    relax: 0,
+    recovery: 0.6
 };
 
 /* ---- helpers ------------------------------------------------------------- */
@@ -163,9 +170,11 @@ function mulberry32(a) {
     };
 }
 
-/* Self-avoiding random walk that teleports out of blind alleys. The signature
-   scan of System W: locality collapses, so a delayed copy scatters as snow. */
-function generateTeleporterPath(order, seed) {
+/* Self-avoiding random walk that teleports out of blind alleys. Locality
+   collapses, so a delayed copy scatters as snow.
+   diagonal=false → System W (4-neighbour, orthogonal "WASD" burrow)
+   diagonal=true  → System V (8-neighbour, vermicular burrow that moves freely) */
+function generateBurrowPath(order, seed, diagonal) {
     const n = 1 << order, N = n * n;
     const c = new Int32Array(N), xy = new Float32Array(N * 2);
     const visited = new Uint8Array(N);
@@ -178,10 +187,17 @@ function generateTeleporterPath(order, seed) {
 
     for (let d = 1; d < N; d++) {
         const neighbors = [];
-        if (x > 0 && !visited[idx - 1]) neighbors.push({ x: x - 1, y, idx: idx - 1 });
-        if (x < n - 1 && !visited[idx + 1]) neighbors.push({ x: x + 1, y, idx: idx + 1 });
-        if (y > 0 && !visited[idx - n]) neighbors.push({ x, y: y - 1, idx: idx - n });
-        if (y < n - 1 && !visited[idx + n]) neighbors.push({ x, y: y + 1, idx: idx + n });
+        const up = y > 0, dn = y < n - 1, lf = x > 0, rt = x < n - 1;
+        if (lf && !visited[idx - 1]) neighbors.push({ x: x - 1, y, idx: idx - 1 });
+        if (rt && !visited[idx + 1]) neighbors.push({ x: x + 1, y, idx: idx + 1 });
+        if (up && !visited[idx - n]) neighbors.push({ x, y: y - 1, idx: idx - n });
+        if (dn && !visited[idx + n]) neighbors.push({ x, y: y + 1, idx: idx + n });
+        if (diagonal) {
+            if (up && lf && !visited[idx - n - 1]) neighbors.push({ x: x - 1, y: y - 1, idx: idx - n - 1 });
+            if (up && rt && !visited[idx - n + 1]) neighbors.push({ x: x + 1, y: y - 1, idx: idx - n + 1 });
+            if (dn && lf && !visited[idx + n - 1]) neighbors.push({ x: x - 1, y: y + 1, idx: idx + n - 1 });
+            if (dn && rt && !visited[idx + n + 1]) neighbors.push({ x: x + 1, y: y + 1, idx: idx + n + 1 });
+        }
 
         if (neighbors.length > 0) {
             const next = neighbors[Math.floor(rand() * neighbors.length)];
@@ -201,8 +217,8 @@ function ensureCurve(order, type) {
     if (order === CURVE_ORDER && type === CURVE_TYPE) return;
     const n = 1 << order, N = n * n;
 
-    if (type === "teleporter") {
-        const path = generateTeleporterPath(order, STATION_SEED);
+    if (type === "teleporter" || type === "vermicular") {
+        const path = generateBurrowPath(order, STATION_SEED, type === "vermicular");
         CURVE = path.c; CURVE_XY = path.xy;
     } else {
         const c = new Int32Array(N), xy = new Float32Array(N * 2);
@@ -256,7 +272,8 @@ function ensureCurve(order, type) {
 }
 
 const STANDARD_LABEL = {
-    teleporter: "System W · burrowing walk",
+    teleporter: "System W · orthogonal burrow",
+    vermicular: "System V · vermicular burrow",
     hilbert: "System H · Hilbert ribbon",
     morton: "System Z · Morton fracture",
     boustrophedon: "System B · boustrophedon",
@@ -513,7 +530,9 @@ function locateVerticalSync() {
 
     const expectedLen = GEO.samplesPerLine - 8 - BROAD_START;
     const pulseAverage = averageCircular(receivedSignal, bestStart, Math.min(bestLen, 20));
-    const porch = averageCircular(receivedSignal, bestStart - 6, 4);
+    // sample the porch AFTER the pulse — before it lands inside line 0's leading
+    // line-sync (also at sync level), which collapsed the contrast to ~zero.
+    const porch = averageCircular(receivedSignal, bestStart + bestLen + 2, 4);
     const contrast = porch - pulseAverage;
     const lengthConfidence = clamp(bestLen / Math.max(1, expectedLen), 0, 1);
     const confidence = clamp(contrast / 0.42, 0, 1) * lengthConfidence;
@@ -542,7 +561,10 @@ function decodeFrame(params) {
     const n = GEO.n;
     const vertical = locateVerticalSync();
 
-    if (vertical.confidence > 0.42) state.curveRoll *= 0.72;
+    // sync recovery: when the pulse is found again, how far the accumulated
+    // curve-phase drift snaps back. recovery 0 = no mercy (the burrow never
+    // reconstitutes); recovery 1 = re-locks fast (all standards reform).
+    if (vertical.confidence > 0.42) state.curveRoll *= lerp(1, 0.72, state.recovery);
     else state.curveRoll += (0.9 + params.weather * 3) * (1.08 - params.syncGrip);
 
     let horizontalConfidence = 0, lastLineStart = 0;
@@ -582,6 +604,46 @@ function cssColor(name) {
     return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
+/* Vermis's path smoother: rounds the stair-stepped grid path into a curvy,
+   organic burrow (with a wobble term), skipping teleport jumps so it never
+   bridges a hard cross-image leap. Render-only — the sampling grid is untouched. */
+function relaxPath(P, n, relax, base) {
+    if (relax <= 0) return;
+    const amp = relax * 0.01 * base * 0.32;
+    if (amp > 0.02) {
+        for (let i = 1; i < n - 1; i++) {
+            const w1 = Math.sin(i * 0.73 + 1.3) + 0.5 * Math.sin(i * 1.9 + 4.1);
+            const w2 = Math.sin(i * 0.61 + 2.7) + 0.5 * Math.sin(i * 2.27 + 0.6);
+            P[i * 2] += w1 * amp * 0.5; P[i * 2 + 1] += w2 * amp * 0.5;
+        }
+    }
+    const passes = Math.round(relax / 22), k = 0.55;
+    for (let p = 0; p < passes; p++) {
+        let px = P[0], py = P[1];
+        for (let i = 1; i < n - 1; i++) {
+            const cx = P[i * 2], cy = P[i * 2 + 1], nx = P[(i + 1) * 2], ny = P[(i + 1) * 2 + 1];
+            if (Math.abs(cx - px) > base * 2 || Math.abs(cy - py) > base * 2 || Math.abs(nx - cx) > base * 2 || Math.abs(ny - cy) > base * 2) {
+                px = cx; py = cy; continue;
+            }
+            const tx = cx + k * ((px + nx) * 0.5 - cx), ty = cy + k * ((py + ny) * 0.5 - cy);
+            px = cx; py = cy; P[i * 2] = tx; P[i * 2 + 1] = ty;
+        }
+    }
+}
+
+// relaxed render positions depend only on curve + order + relax + size, so cache them
+let RELAX_XY = null, RELAX_KEY = "";
+function ensureRelaxedPositions(size) {
+    const key = `${CURVE_TYPE}|${CURVE_ORDER}|${state.relax}|${size}`;
+    if (key === RELAX_KEY && RELAX_XY && RELAX_XY.length === GEO.curveSamples * 2) return RELAX_XY;
+    const M = GEO.curveSamples;
+    const P = new Float32Array(M * 2);
+    for (let d = 0; d < M; d++) { P[d * 2] = CURVE_XY[d * 2] * size; P[d * 2 + 1] = CURVE_XY[d * 2 + 1] * size; }
+    relaxPath(P, M, state.relax, size / GEO.n);
+    RELAX_XY = P; RELAX_KEY = key;
+    return P;
+}
+
 function renderBeam() {
     const canvas = els.receivedCanvas;
     const size = 512;
@@ -591,6 +653,7 @@ function renderBeam() {
     const spacing = size / n;
     const teleportThresh = spacing * 2.5;
     const rollOffset = ((Math.round(state.curveRoll) % M) + M) % M;
+    const P = ensureRelaxedPositions(size);
 
     ctx.fillStyle = cssColor("--screen") || "#07100b";
     ctx.fillRect(0, 0, size, size);
@@ -604,8 +667,8 @@ function renderBeam() {
         const g = Math.round(Math.pow(v, 0.92) * 255);
         return `rgb(${Math.round(g * 0.72)},${Math.min(255, Math.round(g * 1.02))},${Math.round(g * 0.82)})`;
     };
-    const px = d => CURVE_XY[d * 2] * size;
-    const py = d => CURVE_XY[d * 2 + 1] * size;
+    const px = d => P[d * 2];
+    const py = d => P[d * 2 + 1];
 
     let i = 0;
     const thr = 8;
@@ -919,6 +982,16 @@ els.girth.addEventListener("input", () => {
     els.girthValue.textContent = `${state.girth.toFixed(2)}×`;
 });
 
+els.relax.addEventListener("input", () => {
+    state.relax = Number(els.relax.value);
+    els.relaxValue.textContent = String(state.relax);
+});
+
+els.recovery.addEventListener("input", () => {
+    state.recovery = Number(els.recovery.value) / 100;
+    els.recoveryValue.textContent = state.recovery.toFixed(2);
+});
+
 els.sourcePattern.addEventListener("change", () => {
     disposeMedia();
     els.sourceFile.value = "";
@@ -932,13 +1005,34 @@ els.runToggle.addEventListener("click", () => {
     if (state.running) state.lastFrameTime = 0;
 });
 
+function setTheme(theme) {
+    const light = theme === "light";
+    document.documentElement.dataset.theme = light ? "light" : "dark";
+    els.themeToggle.textContent = light ? "NIGHT CASE" : "DAY CASE";
+    els.themeToggle.setAttribute("aria-pressed", String(light));
+    els.themeToggle.setAttribute("aria-label", `Switch receiver case to ${light ? "night" : "daylight"} finish`);
+    try { localStorage.setItem("w2xdx-theme", light ? "light" : "dark"); } catch (_) {}
+    if (!state.running) updateFrame(performance.now() / 1000);
+}
+
+els.themeToggle.addEventListener("click", () => {
+    setTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light");
+});
+
 window.addEventListener("beforeunload", disposeMedia);
 
 /* ---- boot ---------------------------------------------------------------- */
+let savedTheme = null;
+try { savedTheme = localStorage.getItem("w2xdx-theme"); } catch (_) {}
+setTheme(savedTheme || (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"));
 rebuildGeometry(Number(els.thread.value));
 state.girth = Number(els.girth.value) / 100;
+state.relax = Number(els.relax.value);
+state.recovery = Number(els.recovery.value) / 100;
 els.threadValue.textContent = `${GEO.n}²`;
 els.girthValue.textContent = `${state.girth.toFixed(2)}×`;
+els.relaxValue.textContent = String(state.relax);
+els.recoveryValue.textContent = state.recovery.toFixed(2);
 refreshOutputs();
 updateFrame(0);
 requestAnimationFrame(animationLoop);

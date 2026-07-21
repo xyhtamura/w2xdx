@@ -70,9 +70,13 @@ resolution wedge) plus local image/video upload.
 
 ### Scan morphologies (vendored from vermis — see DEPENDENCIES.md)
 
-- **System W — burrowing random walk** (default): self-avoiding walk that teleports
-  out of blind alleys. Locality collapses; a delayed copy scatters as snow. Shares a
-  fixed **station seed** between TX and RX (the walk *is* the standard).
+- **System W — orthogonal burrow** (default): self-avoiding 4-neighbour (WASD) walk
+  that teleports out of blind alleys. Locality collapses; a delayed copy scatters as
+  snow. Shares a fixed **station seed** between TX and RX (the walk *is* the standard).
+- **System V — vermicular burrow**: the same walk with 8-neighbour connectivity
+  (diagonals allowed), ~46% diagonal steps — a freer, non-axis-aligned burrow with
+  fewer teleports. Sampling still lands on the grid; the *free look* comes from the
+  connectivity plus **Relax** (below).
 - **System H — Hilbert ribbon**: locality-preserving fractal; echo becomes local blur.
 - **System B — boustrophedon snake**: alternating rows; echo alternates direction.
 - **System O — concentric spiral**: inward shell scan.
@@ -101,7 +105,18 @@ surveyed geometry or a carrier-frequency refractivity profile.
 - block-level AGC estimates waveform range and applies smoothed gain;
 - luminance reconstructed relative to recovered porch and sync levels;
 - when sync confidence collapses, the picture **crawls along the worm**
-  (curve-phase roll) — the space-filling analogue of frame roll.
+  (curve-phase roll) — the space-filling analogue of frame roll;
+- **Sync recovery** dial governs whether that drift reconstitutes when the pulse is
+  found again. 0 = no mercy (drift is permanent — the burrow never comes back, System
+  W's signature fragility); higher = re-locks and the picture reforms. Periodic curves
+  (spiral, raster) visually reform on their own because their phase is quasi-periodic;
+  the walk is white-autocorrelated, so any phase slip decorrelates it completely and
+  only a nonzero recovery brings it back.
+
+*(Render substrate, borrowed from vermis: **girth** = beam thickness vs spacing;
+**Relax** = smooths the stair-stepped grid path into a curvy organic worm with a wobble
+term, skipping teleport jumps. Render-only — the sampling grid is untouched, so
+legibility trades against ooze exactly as in vermis.)*
 
 ## Interface
 

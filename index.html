@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="W2XDX — a receiver for a television standard that never shipped, in which the picture is threaded along a space-filling curve and carried through an atmospheric duct.">
     <title>W2XDX — Experimental Scanning Standard</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?r=2">
 </head>
 <body>
     <div class="station-shell">
@@ -17,6 +17,7 @@
             <div class="receiver-state" aria-live="polite">
                 <span id="lock-lamp" class="lock-lamp"></span>
                 <span id="lock-label">SYNC ACQUIRING</span>
+                <button id="theme-toggle" class="header-button theme-toggle" type="button" aria-pressed="false" aria-label="Switch receiver case to daylight finish">DAY CASE</button>
                 <button id="run-toggle" class="header-button" type="button">HOLD</button>
             </div>
         </header>
@@ -28,11 +29,12 @@
                         <span>01</span>
                         <h2>Standard</h2>
                     </div>
-                    <p class="helper section-note">The scan is not lines. It is a single stroke threaded along a space-filling curve — the convention that never shipped.</p>
+                    <p class="helper section-note">Each morphology maps the 1-D signal to the grid differently. Raster echoes shift horizontally (ghost). Hilbert echoes blur locally. Burrowing walks scatter echoes as snow.</p>
 
                     <label class="control-label" for="morphology">Scan morphology</label>
                     <select id="morphology">
-                        <option value="teleporter" selected>System W — burrowing random walk</option>
+                        <option value="teleporter" selected>System W — orthogonal burrow</option>
+                        <option value="vermicular">System V — vermicular burrow</option>
                         <option value="hilbert">System H — Hilbert ribbon</option>
                         <option value="boustrophedon">System B — boustrophedon snake</option>
                         <option value="spiral">System O — concentric spiral</option>
@@ -51,6 +53,12 @@
                         <output id="girth-value">0.90×</output>
                     </label>
                     <input id="girth" type="range" min="30" max="260" step="5" value="90">
+
+                    <label class="range-row" for="relax">
+                        <span>Relax (worm)</span>
+                        <output id="relax-value">0</output>
+                    </label>
+                    <input id="relax" type="range" min="0" max="100" step="1" value="0">
                 </section>
 
                 <section class="control-section">
@@ -129,6 +137,12 @@
                         <output id="sync-grip-value">0.66</output>
                     </label>
                     <input id="sync-grip" type="range" min="0" max="1" step="0.01" value="0.66">
+
+                    <label class="range-row" for="recovery">
+                        <span>Sync recovery</span>
+                        <output id="recovery-value">0.60</output>
+                    </label>
+                    <input id="recovery" type="range" min="0" max="100" step="1" value="60">
                 </section>
 
                 <section class="control-section preset-section">
@@ -150,7 +164,7 @@
                     <div class="panel-heading">
                         <div>
                             <span class="eyebrow">PROPAGATION GEOMETRY</span>
-                            <h1 id="environment-heading">The scan decides how the echo lands.</h1>
+                            <h1 id="environment-heading">Propagation geometry</h1>
                         </div>
                         <div id="path-readout" class="path-readout">3 paths / 11.4 µs spread</div>
                     </div>
@@ -221,10 +235,9 @@
 
         <footer class="station-footer">
             <span>source → curve scan → atmosphere → gain + sync recovery → beam</span>
-            <span>The same echo arrives as a ghost, a blur, or as snow — the standard decides which.</span>
         </footer>
     </div>
 
-    <script src="script.js"></script>
+    <script src="script.js?r=4"></script>
 </body>
 </html>
